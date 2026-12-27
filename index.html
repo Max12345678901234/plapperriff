@@ -97,6 +97,7 @@ dialog{border:0;border-radius:20px;background:var(--ink);color:var(--dark);max-w
 <p style="margin-top:8px">Erlaubt: zusammengesetzte Wörter in Teile zerlegen und zeigen, welcher Teil schon stimmt.</p><h3>Zusatzregeln</h3><ul><li>Offene Runde: Etwa jedes sechste Wort raten alle. Wer es errät, zieht den gewählten Wert. War es ein anderes Team, bekommt ihr trotzdem 2 Felder.</li><li>Wegschubsen: Landet ihr nach einem Erfolg auf einem besetzten Feld, rutschen die anderen dort ein Feld zurück.</li><li>Überspringen: Wie oft und ob es ein Feld kostet, legt ihr am Anfang fest.</li></ul>
 <p style="margin-top:18px"><button class="go" data-a="closeRules" style="width:100%">Alles klar</button></p></dialog>
 <script src="words.js"></script>
+<script src="erklaeren.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s),app=$('#app');
@@ -123,7 +124,7 @@ async function awake(on){try{if(on)lock=await navigator.wakeLock.request('screen
 /* ---------- Aufbau ---------- */
 const chips=(k,o)=>`<div class="chips">${o.map(([v,l])=>`<button data-a="set" data-k="${k}" data-v="${v}" aria-pressed="${S.set[k]===v}">${l}</button>`).join('')}</div>`;
 const sw=(k,l,s)=>`<button class="sw" data-a="tog" data-k="${k}" aria-pressed="${S.set[k]}"><span>${l}<small>${s}</small></span><i></i></button>`;
-const size=k=>Object.values(WORDS[k]).reduce((n,a)=>n+a.length,0);
+const size=k=>Object.values(WORDS[k]).reduce((n,a)=>n+a.length,(SCHWER[k]||[]).length);
 const cats=()=>`<div class="chips">${BASE.map(k=>`<button data-a="theme" data-v="${k}" aria-pressed="${S.set.themes.includes(k)}">${k}</button>`).join('')}</div><div class="row" style="margin-top:8px"><button class="line x" data-a="all">Alle wählen</button><button class="line x" data-a="none">Alle abwählen</button></div><button class="sw" data-a="theme" data-v="${ADULT}" aria-pressed="${S.set.themes.includes(ADULT)}"><span>Ab 18<small>Freche Begriffe, nur für Erwachsene</small></span><i></i></button><p class="soft" style="margin-top:8px">${S.set.themes.length?S.set.themes.reduce((n,k)=>n+size(k),0)+' Wörter im Spiel':'Bitte mindestens eine Kategorie wählen.'}</p>`;
 const reef=`<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M60 0h50L70 220H-40zM190 0h30l30 220h-90zM310 0h40l110 220H340z" fill="#fff" opacity=".07"/><path d="M0 178q70-46 140-14t130-6 130-10v72H0z" fill="#0c6670"/><g fill="none" stroke-linecap="round"><path d="M40 220v-62M40 190q-22-6-20-34M40 182q22-6 20-30" stroke="#ff6f59" stroke-width="11"/><path d="M352 220v-70M352 192q-24-4-24-32M352 184q24-4 22-36" stroke="#e88bd0" stroke-width="11"/><path d="M96 220q-10-22 2-38t-2-34M300 220q10-20-2-36t4-32" stroke="#3fc08a" stroke-width="7"/></g><path d="M0 206q100-18 200-6t200-4v24H0z" fill="#06434d"/>${[[118,136,48,0],[176,150,50,1],[236,130,48,3]].map(([x,y,s,f])=>`<ellipse cx="${x+s/2}" cy="204" rx="22" ry="4" opacity=".25"/><use href="#f${f}" x="${x}" y="${y}" width="${s}" height="${s}"/>`).join('')}<g fill="none" stroke="#fff" stroke-width="2" opacity=".5"><circle cx="82" cy="96" r="6"/><circle cx="94" cy="78" r="3"/><circle cx="322" cy="108" r="5"/></g></svg>`;
 function vSetup(){const s=S.set;return `<header class="hero">${reef}<div><h1>Plapperriff</h1><p>Zeigen, reden, kritzeln</p></div></header>
@@ -177,7 +178,9 @@ ${m&&!isFree(t)?`<div class="mode m-${m}">${use(m)}${MODE[m]}</div>`:''}
 <button data-a="cats">Wortkategorien ändern</button><div class="row"><button class="x line" data-a="undo" ${S.undo?'':'disabled'}>Zug zurück</button><button class="line" data-a="rules">Regeln</button><button class="line" data-a="quit">Beenden</button></div></section></div>`}
 
 /* ---------- Zug ---------- */
-function draw(v){let pool=S.set.themes.flatMap(k=>WORDS[k][v]),a=pool.filter(w=>!S.used.includes(w));if(!a.length){S.used=S.used.filter(w=>!pool.includes(w));a=pool.filter(w=>w!==S.t?.word)}const w=a[Math.random()*a.length|0];S.used.push(w);return w}
+// Beim Erklären liegt jede Stufe eins höher: 3 nutzt die mittleren, 4 die kniffligen, 5 die eigenen schweren Wörter
+const wordsFor=(k,v)=>S.t?.mode!=='erk'?WORDS[k][v]:v<5?WORDS[k][v+1]:SCHWER[k]||WORDS[k][5];
+function draw(v){let pool=S.set.themes.flatMap(k=>wordsFor(k,v)),a=pool.filter(w=>!S.used.includes(w));if(!a.length){S.used=S.used.filter(w=>!pool.includes(w));a=pool.filter(w=>w!==S.t?.word)}const w=a[Math.random()*a.length|0];S.used.push(w);return w}
 const left=()=>S.set.skip-S.t.skips;
 const skipBtn=()=>S.set.skip?`<button data-a="skip" ${left()>0?'':'disabled'}>Überspringen${S.set.skip<99?` (${left()})`:''}</button>`:'';
 function vReady(){const t=team(),x=S.t;return `<div class="full m-${x.mode}"><div class="mid">${use('f'+t.fig)}<h2>${x.seen?'Merk dir das Wort':`Gerät an ${esc(person(t))}`}</h2>
